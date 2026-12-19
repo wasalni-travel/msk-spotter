@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>MSK Spotter</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --card:#111a2e;
+    --line:rgba(255,255,255,.10);
+    --txt:#eef3ff;
+    --dim:#93a2c4;
+    --teal:#2dd4bf;
+    --amber:#f59e0b;
+    --red:#ef4444;
+    --accent1:#22d3ee;
+    --accent2:#a78bfa;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:
+      radial-gradient(120% 70% at 100% 0%, rgba(34,211,238,.14), transparent 60%),
+      radial-gradient(120% 70% at 0% 100%, rgba(167,139,250,.16), transparent 60%),
+      var(--bg);
+    color:var(--txt);
+    font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Kufi Arabic",sans-serif;
+    display:flex;flex-direction:column;
+    min-height:100dvh;
+    overflow:hidden;
+  }
+  header{
+    display:flex;align-items:center;gap:12px;
+    padding:calc(8px + env(safe-area-inset-top)) 14px 8px;
+  }
+  .prog{font-size:15px;color:var(--dim);font-weight:600;letter-spacing:.3px;white-space:nowrap}
+  .prog b{color:var(--txt);font-size:19px}
+  .spacer{flex:1}
+  .iconbtn{
+    background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--txt);
+    border-radius:12px;padding:9px 12px;font-size:14px;font-family:inherit;font-weight:600;
+    display:flex;align-items:center;gap:6px;cursor:pointer;
+  }
+  .iconbtn:active{transform:scale(.97)}
+  /* timer */
+  .timerwrap{position:relative;width:78px;height:78px;flex:0 0 auto}
+  .timerwrap svg{transform:rotate(-90deg);display:block}
+  .timerwrap .num{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.5px;
+  }
+  .ring-bg{stroke:rgba(255,255,255,.10)}
+  .ring-fg{stroke:var(--teal);transition:stroke .3s linear}
+  .timerwrap.warn .ring-fg{stroke:var(--amber)}
+  .timerwrap.danger .ring-fg{stroke:var(--red)}
+  .timerwrap.danger .num{color:#ffb4b4}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .timerwrap.danger{animation:pulse .9s ease-in-out infinite}
+
+  /* stage */
+  main{flex:1;display:flex;align-items:center;justify-content:center;padding:6px 10px;min-height:0}
+  .shot{
+    position:relative;width:100%;max-height:100%;
+    background:#fff;border-radius:16px;overflow:hidden;
+    box-shadow:0 18px 40px rgba(0,0,0,.45);
+    display:flex;align-items:center;justify-content:center;
+    cursor:zoom-in;
+  }
+  .shot img{width:100%;height:auto;max-height:calc(100dvh - 210px);object-fit:contain;display:block}
+  .flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
+
+  /* footer */
+  footer{
+    padding:8px 12px calc(12px + env(safe-area-inset-bottom));
+    display:flex;gap:10px;align-items:stretch;
+  }
+  .primary{
+    flex:1;border:0;border-radius:16px;padding:16px 18px;font-family:inherit;font-size:18px;font-weight:800;
+    color:#04212b;background:linear-gradient(135deg,var(--accent1),var(--teal));
+    box-shadow:0 10px 24px rgba(34,211,238,.25);cursor:pointer;
+  }
+  .primary:active{transform:scale(.99)}
+  .ghost{
+    border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--dim);
+    border-radius:16px;padding:0 16px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;
+  }
+
+  /* overlays */
+  .overlay{
+    position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:18px;text-align:center;padding:26px;
+    background:rgba(6,10,20,.92);backdrop-filter:blur(8px);
+  }
+  .overlay.hide{display:none}
+  .overlay h1{margin:0;font-size:30px;letter-spacing:-.5px}
+  .overlay h2{margin:0;font-size:26px}
+  .overlay p{margin:0;color:var(--dim);font-size:16px;line-height:1.7;max-width:22em}
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;
+    background:rgba(45,212,191,.12);border:1px solid rgba(45,212,191,.3);color:#8ff3e6;font-size:14px;font-weight:700;
+  }
+  .big{font-size:20px;padding:18px 34px}
+  .dots{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:260px}
+  .dots i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.18)}
+  .dots i.on{background:var(--teal)}
+
+  /* fullscreen viewer */
+  .viewer{position:fixed;inset:0;z-index:40;background:#05080f;display:none;flex-direction:column}
+  .viewer.on{display:flex}
+  .viewer .bar{display:flex;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;align-items:center}
+  .viewer .bar .spacer{flex:1}
+  .vscroll{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:center;justify-content:center;padding:4px}
+  .vscroll img{display:block;transition:width .15s ease;width:100%;height:auto}
+  .vscroll img.rot{transform:rotate(90deg);width:auto;height:100%}
+  .hint{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;color:#64748b;font-size:12px;pointer-events:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="timerwrap" id="tw">
+    <svg width="78" height="78" viewBox="0 0 78 78">
+      <circle class="ring-bg" cx="39" cy="39" r="34" fill="none" stroke-width="7"/>
+      <circle class="ring-fg" id="ring" cx="39" cy="39" r="34" fill="none" stroke-width="7"
+              stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="0"/>
+    </svg>
+    <div class="num" id="num">90</div>
+  </div>
+  <div class="prog"><b id="cur">1</b> / <span id="tot">27</span></div>
+  <div class="spacer"></div>
+  <button class="iconbtn" id="shuffleBtn" title="ترتيب جديد">↻ ترتيب جديد</button>
+</header>
+
+<main>
+  <div class="shot" id="shot"><img id="img" alt="spotter" src=""></div>
+</main>
+
+<footer>
+  <button class="ghost" id="skipBtn">تخطي</button>
+  <button class="primary" id="nextBtn">جاوبت — اللي بعده</button>
+</footer>
+
+<div class="flash" id="flash"></div>
+
+<!-- start -->
+<div class="overlay" id="startScreen">
+  <span class="badge">MSK Spotter</span>
+  <h1>٢٧ صورة من ملفك</h1>
+  <p>كل صورة عليها ٩٠ ثانية. العدّاد فوق، ولما يخلص الصورة تتقلب لوحدها.</p>
+  <button class="primary big" id="startBtn">ابدأ</button>
+</div>
+
+<!-- end -->
+<div class="overlay hide" id="endScreen">
+  <h2>خلصت الـ٢٧ صورة 🎯</h2>
+  <p>لو عايز جولة تانية بترتيب مختلف، دوس تحت.</p>
+  <button class="primary big" id="againBtn">جولة جديدة — ترتيب مختلف</button>
+</div>
+
+<!-- viewer -->
+<div class="viewer" id="viewer">
+  <div class="bar">
+    <button class="iconbtn" id="vClose">× قفل</button>
+    <button class="iconbtn" id="vRot">⟳ تدوير</button>
+    <button class="iconbtn" id="vZoom">تكبير</button>
+    <div class="spacer"></div>
+  </div>
+  <div class="vscroll" id="vscroll"><img id="vimg" alt="spotter"></div>
+</div>
+
+<script>
+(function(){
+  var N = 27, DUR = 90;
+  var img = document.getElementById('img');
+  var cur = document.getElementById('cur');
+  var tot = document.getElementById('tot');
+  var num = document.getElementById('num');
+  var ring = document.getElementById('ring');
+  var tw = document.getElementById('tw');
+  var startScreen = document.getElementById('startScreen');
+  var endScreen = document.getElementById('endScreen');
+  var flash = document.getElementById('flash');
+  var viewer = document.getElementById('viewer');
+  var vimg = document.getElementById('vimg');
+  var vscroll = document.getElementById('vscroll');
+
+  var C = 2 * Math.PI * 34;
+  ring.setAttribute('stroke-dasharray', C.toFixed(1));
+
+  var order = [], idx = 0, endAt = 0, raf = 0, running = false, finished = false;
+
+  function path(i){ return (i < 9 ? '0' + (i + 1) : (i + 1)) + '.webp'; }
+  tot.textContent = N;
+
+  function shuffle(a){
+    for (var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function preload(i){
+    if (i < N){ var p = new Image(); p.src = path(order[i]); }
+  }
+
+  function render(){
+    var p = path(order[idx]);
+    img.src = p;
+    img.onload = function(){ preload(idx + 1); };
+    cur.textContent = idx + 1;
+  }
+
+  function drawRing(left){
+    var frac = Math.max(0, Math.min(1, left / DUR));
+    ring.setAttribute('stroke-dashoffset', (C * (1 - frac)).toFixed(1));
+    num.textContent = Math.ceil(left);
+    tw.classList.toggle('warn', left <= 30 && left > 10);
+    tw.classList.toggle('danger', left <= 10);
+  }
+
+  function tick(){
+    if (!running) return;
+    var left = (endAt - performance.now()) / 1000;
+    if (left <= 0){ drawRing(0); timeUp(); return; }
+    drawRing(left);
+    raf = requestAnimationFrame(tick);
+  }
+
+  function resetTimer(){
+    cancelAnimationFrame(raf);
+    endAt = performance.now() + DUR * 1000;
+    drawRing(DUR);
+    running = true;
+    raf = requestAnimationFrame(tick);
+  }
+
+  function timeUp(){
+    running = false;
+    cancelAnimationFrame(raf);
+    if (navigator.vibrate) { try { navigator.vibrate(180); } catch(e){} }
+    flash.style.opacity = '0.55';
+    setTimeout(function(){ flash.style.opacity = '0'; }, 90);
+    setTimeout(function(){ advance(); }, 260);
+  }
+
+  function advance(){
+    if (finished) return;
+    if (idx >= N - 1){ endRound(); return; }
+    idx++;
+    render();
+    resetTimer();
+  }
+
+  function endRound(){
+    finished = true;
+    running = false;
+    cancelAnimationFrame(raf);
+    endScreen.classList.remove('hide');
+  }
+
+  function startRound(){
+    order = shuffle(Array.from({length: N}, function(_, i){ return i; }));
+    idx = 0; finished = false;
+    endScreen.classList.add('hide');
+    startScreen.classList.add('hide');
+    render();
+    resetTimer();
+    keepAwake();
+  }
+
+  document.getElementById('startBtn').addEventListener('click', startRound);
+  document.getElementById('againBtn').addEventListener('click', startRound);
+  document.getElementById('shuffleBtn').addEventListener('click', function(){
+    if (startScreen.classList.contains('hide')) startRound(); else startRound();
+  });
+  document.getElementById('nextBtn').addEventListener('click', advance);
+  document.getElementById('skipBtn').addEventListener('click', advance);
+
+  // fullscreen viewer
+  document.getElementById('shot').addEventListener('click', function(){
+    if (!img.src) return;
+    vimg.src = img.src;
+    vimg.className = '';
+    vimg.style.width = '100%';
+    viewer.classList.add('on');
+  });
+  document.getElementById('vClose').addEventListener('click', function(){ viewer.classList.remove('on'); });
+  document.getElementById('vRot').addEventListener('click', function(){
+    vimg.classList.toggle('rot');
+    if (vimg.classList.contains('rot')){ vimg.style.width = ''; } else { vimg.style.width = '100%'; }
+  });
+  document.getElementById('vZoom').addEventListener('click', function(){
+    var w = parseFloat(vimg.style.width) || 100;
+    var next = w >= 240 ? 100 : w + 70;
+    vimg.style.width = next + '%';
+  });
+
+  // keep screen awake while studying (Android Chrome)
+  var lock = null;
+  function keepAwake(){
+    if ('wakeLock' in navigator && !lock){
+      navigator.wakeLock.request('screen').then(function(l){ lock = l; }).catch(function(){});
+    }
+  }
+  document.addEventListener('visibilitychange', function(){
+    if (document.visibilityState === 'visible' && running && !lock) keepAwake();
+  });
+
+  // space / arrow keys on desktop
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowLeft' || e.key === ' ') advance();
+  });
+})();
+</script>
+</body>
+</html>
